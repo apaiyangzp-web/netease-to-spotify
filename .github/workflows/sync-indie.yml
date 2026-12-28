@@ -1,0 +1,48 @@
+name: Sync Indie.cn (雀乐) Journals to Spotify
+
+on:
+  workflow_dispatch:
+    inputs:
+      check_latest:
+        description: "How many latest issues on indie.cn homepage to check"
+        required: false
+        default: "1"
+      vol:
+        description: "Optional specific VOL number to sync"
+        required: false
+        default: ""
+  schedule:
+    - cron: "30 22 * * *"
+
+concurrency:
+  group: spotify-api-shared
+  cancel-in-progress: false
+
+jobs:
+  sync-indie:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Sync new indie.cn issues to Spotify
+        env:
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+          SPOTIFY_REFRESH_TOKEN: ${{ secrets.SPOTIFY_REFRESH_TOKEN }}
+          INDIE_CHECK_LATEST: ${{ github.event.inputs.check_latest || '1' }}
+          INDIE_VOL: ${{ github.event.inputs.vol || '' }}
+        run: |
+          if [ -n "$INDIE_VOL" ]; then
+            python -m src.sync_indie --vol "$INDIE_VOL"
+          else
+            python -m src.sync_indie --check-latest "$INDIE_CHECK_LATEST"
+          fi
